@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <title>Add / Edit Product</title>
+    <link rel="stylesheet" href="CssFile/product.css">
+    <script src="https://code.jquery.com/jquery-3.7.1.js"></script>
+</head>
+
+<body>
+
+    <div class="sidebar">
+        <h2>Product Info</h2>
+        <p>Manage your products here. Add new items.</p>
+        <ul>
+            <li>Upload images for better view.</li>
+            <li>Realtime stock management with socket.io.</li>
+        </ul>
+    </div>
+
+    <div class="form-container">
+        <h1>Product Information</h1>
+        <form id="myform" enctype="multipart/form-data">
+            <input type="hidden" id="productId">
+            <input type="text" id="name" placeholder="Product Name" required>
+            <input type="number" id="price" placeholder="Price" required>
+            <input type="number" id="stock" placeholder="Stock" required>
+            <input type="text" id="description" placeholder="Description">
+            <input type="file" id="file">
+            <button type="button" id="saveBtn">Save Product</button>
+            <a href="index.html">← Back to Home Page</a>
+        </form>
+    </div>
+
+    <script>
+        const url = 'http://localhost:5000/api/products';
+        const params = new URLSearchParams(window.location.search);
+        const id = params.get('id');
+
+        $(async function () {
+            if (id) {
+                const res = await fetch(`${url}/${id}`);
+                const p = await res.json();
+                $("#productId").val(p._id);
+                $("#name").val(p.name);
+                $("#price").val(p.price);
+                $("#stock").val(p.stock);
+                $("#description").val(p.description);
+            }
+
+            $("#saveBtn").click(async function () {
+                const formData = new FormData();
+                formData.append("name", $("#name").val());
+                formData.append("price", $("#price").val());
+                formData.append("stock", $("#stock").val());
+                formData.append("description", $("#description").val());
+                if ($("#file")[0].files[0]) formData.append("file", $("#file")[0].files[0]);
+
+                try {
+                    if (id) {
+                        await fetch(`${url}/${id}`, { method: "PUT", body: formData });
+                    } else {
+                        await fetch(url, { method: "POST", body: formData });
+                    }
+
+                    alert("Product saved successfully!");
+                    if (!id) $("#myform")[0].reset();
+
+                } catch (err) {
+                    console.log(err);
+                    alert("Something went wrong, try again!");
+                }
+            });
+        });
+    </script>
+</body>
+
+</html>

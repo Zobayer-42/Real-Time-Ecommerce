@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ZoCart E-commerce Store</title>
+  <script src="https://code.jquery.com/jquery-3.7.1.js"></script>
+  <script src="/socket.io/socket.io.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="stylesheet" href="CssFile/index.css">
+</head>
+
+<body>
+  <header>
+    <div class="logo">ZoCart</div>
+    <div class="header-icons">
+      <button class="icon-btn" onclick="window.location.href='cart.html'">
+        🛒 <span class="cart-badge" id="cartCount">0</span>
+      </button>
+      <button class="icon-btn" onclick="window.location.href='Login.html'">
+        <i class="fa-solid fa-user" style="color: white;"></i>
+      </button>
+    </div>
+  </header>
+
+  <section class="hero">
+    <div class="hero-content">
+      <h1>New Product <span class="year">2025</span></h1>
+      <p>
+      <h3><b>Premium Wireless Headphones -</b></h3>Immersive Audio Experience
+      Elevate your listening experience with our sleek, modern wireless headphones. Designed for comfort and superior
+      sound quality, these headphones deliver crystal-clear audio whether you're working, traveling, or relaxing at
+      home.</p>
+    </div>
+    <div class="hero-image">
+      <img src="Hphoto.jpeg" alt="Featured Product">
+    </div>
+  </section>
+
+  <section class="products-section">
+    <div class="section-header">
+      <h2>Popular Products</h2>
+      <p>Lorem ipsum dolor sit amet consectetur adipiscing elit sed<br>do eiusmod tempor incididunt ut labore</p>
+    </div>
+    <div id="productGrid"></div>
+  </section>
+
+  <footer>
+    &copy; 2025 Zobayer | ASP.NET Developer. All rights reserved.
+  </footer>
+
+  <div id="imageModal" class="image-modal">
+    <span class="close-btn" onclick="closeModal()">&times;</span>
+    <img id="modalImage" src="" alt="Product Preview">
+  </div>
+
+  <script>
+    const socket = io('http://localhost:5000');
+    const url = 'http://localhost:5000/api/products';
+    let products = [];
+    let cart = JSON.parse(localStorage.getItem("cart")) || [];
+
+    function updateCartBadge() {
+      const totalItems = cart.reduce((sum, item) => sum + item.quantity, 0);
+      $("#cartCount").text(totalItems);
+    }
+
+    function addToCart(id, name, price, stock) {
+      let existing = cart.find(p => p.id === id);
+      if (existing) {
+        if (existing.quantity < stock) existing.quantity++;
+        else return alert("Stock limit reached!");
+      } else {
+        cart.push({ id, name, price, quantity: 1, stock });
+      }
+      localStorage.setItem("cart", JSON.stringify(cart));
+      updateCartBadge();
+      alert(name + " added to cart!");
+    }
+
+    async function loadProducts() {
+      const res = await fetch(url);
+      products = await res.json();
+      renderProducts();
+    }
+
+    function renderProducts() {
+      $("#productGrid").empty();
+      products.forEach(v => {
+        $("#productGrid").append(`
+          <div class="product-card">
+            <div class="product-image" onclick="openModal('/uploads/${v.image}')">
+              <img src="/uploads/${v.image}" alt="${v.name}">
+            </div>
+            <div class="product-info">
+              <div class="product-name">${v.name}</div>
+              <div class="product-price">$${v.price}</div>
+              <div class="product-stock">Stock: ${v.stock > 0 ? v.stock + ' pcs' : '<span style="color:red;">Out of Stock</span>'}</div>
+              <div class="product-actions">
+                <button class="btn-buy" ${v.stock <= 0 ? 'disabled style="opacity:0.6;cursor:not-allowed;"' : ''} onclick="window.location.href='Order.html?id=${v._id}'">Buy</button>
+                <button class="btn-cart" ${v.stock <= 0 ? 'disabled style="opacity:0.6;cursor:not-allowed;"' : ''} onclick="addToCart('${v._id}', '${v.name}', ${v.price}, ${v.stock})">Add</button>
+              </div>
+            </div>
+          </div>
+        `);
+      });
+    }
+
+    function openModal(src) {
+      document.getElementById('modalImage').src = src;
+      document.getElementById('imageModal').style.display = 'flex';
+    }
+
+    function closeModal() {
+      document.getElementById('imageModal').style.display = 'none';
+    }
+
+    window.addEventListener('click', e => {
+      if (e.target.id === 'imageModal') closeModal();
+    });
+
+    socket.on('productupdate', () => loadProducts());
+    updateCartBadge();
+    loadProducts();
+  </script>
+</body>
+
+</html>

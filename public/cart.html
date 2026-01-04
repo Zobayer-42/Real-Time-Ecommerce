@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Shopping Cart - Realtime E-commerce</title>
+    <link rel="stylesheet" href="CssFile/cart.css">
+    <script src="https://code.jquery.com/jquery-3.7.1.js"></script>
+    <script src="/socket.io/socket.io.js"></script>
+</head>
+
+<body>
+    <h1>Your Shopping Cart</h1>
+    <a href="index.html">← Back to Dashboard</a>
+
+    <table id="cartTable">
+        <thead>
+            <tr>
+                <th>Product Name</th>
+                <th>Price</th>
+                <th>Quantity</th>
+                <th>Total</th>
+                <th>Action</th>
+            </tr>
+        </thead>
+        <tbody></tbody>
+    </table>
+
+    <div class="grand-total" id="grandTotal">Grand Total: $0</div>
+    <button class="checkout-btn" onclick="checkout()">Buy</button>
+
+    <script>
+        const urlo = 'http://localhost:5000/api/orders';
+        const urlp = 'http://localhost:5000/api/products';
+        const socket = io('http://localhost:5000');
+        let cart = JSON.parse(localStorage.getItem("cart")) || [];
+
+        function renderCart() {
+            const tbody = $("#cartTable tbody");
+            tbody.empty();
+            let grandTotal = 0;
+
+            cart.forEach((item, index) => {
+                let total = item.price * item.quantity;
+                grandTotal += total;
+
+                tbody.append(`
+                    <tr>
+                        <td>${item.name}</td>
+                        <td>$${item.price}</td>
+                        <td>
+                            <button class="qty-btn" onclick="changeQuantity(${index}, -1)">-</button>
+                            ${item.quantity}
+                            <button class="qty-btn" onclick="changeQuantity(${index}, 1)">+</button>
+                        </td>
+                        <td>$${total}</td>
+                        <td><button class="remove-btn" onclick="removeItem(${index})">Remove</button></td>
+                    </tr>
+                `);
+            });
+
+            $("#grandTotal").text("Grand Total: $" + grandTotal);
+            localStorage.setItem("cart", JSON.stringify(cart));
+        }
+
+        function changeQuantity(index, delta) {
+            let item = cart[index];
+            item.quantity += delta;
+            if (item.quantity < 1) item.quantity = 1;
+            if (item.quantity > item.stock) item.quantity = item.stock;
+            renderCart();
+        }
+
+        function removeItem(index) {
+            cart.splice(index, 1);
+            renderCart();
+        }
+
+        async function checkout() {
+            if (cart.length === 0) return alert("Your cart is empty!");
+            const customerName = prompt("Enter customer name:");
+            if (!customerName) return alert("Customer name is required!");
+
+            try {
+                for (const item of cart) {
+                    await fetch(urlo, {
+                        method: "POST",
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            customername: customerName,
+                            items: [{ product: item._id, quantity: item.quantity }],
+                            totalprice: item.price * item.quantity,
+                            status: 'pending'
+                        })
+                    }).then(res => res.json())
+                        .then(async data => {
+                            const newStock = item.stock - item.quantity;
+                            await fetch(`${urlp}/${item.id}/stock`, {
+                                method: "PUT",
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({ stock: newStock })
+                            }).then(res => res.json())
+                                .then(data => socket.emit('currentstock', data));
+                        });
+                }
+                alert("Order placed successfully!");
+                localStorage.removeItem("cart");
+                cart = [];
+                renderCart();
+                window.location.href = "index.html";
+            } catch (err) {
+                console.error(err);
+                alert("Something went wrong while placing the order!");
+            }
+        }
+
+        renderCart();
+    </script>
+</body>
+
+</html>

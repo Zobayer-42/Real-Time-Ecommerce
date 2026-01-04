@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Login - Zobayer</title>
+    <link rel="stylesheet" href="CssFile/login.css">
+</head>
+
+<body>
+    <div class="login-container">
+        <h2>Login to Your Account</h2>
+        <form action="dashboard.html" method="post" id="loginForm">
+            <div class="form-group">
+                <label for="email">Email Address</label>
+                <input type="email" id="email" name="email" placeholder="bbcl.zobayer@gmail.com" required />
+            </div>
+            <div class="form-group">
+                <label for="password">Password</label>
+                <input type="password" id="password" name="password" placeholder="Enter password 1" required />
+            </div>
+            <button type="submit" class="login-btn">Login</button>
+        </form>
+    </div>
+
+    <footer>
+        &copy; 2025 Zobayer | ASP.NET Developer. All rights reserved.
+    </footer>
+
+    <script>
+        document.getElementById("loginForm").addEventListener("submit", function (e) {
+            const email = document.getElementById("email").value.trim();
+            const password = document.getElementById("password").value.trim();
+
+            if (email === "bbcl.zobayer@gmail.com" && password === "1") {
+                e.preventDefault();
+                window.location.href = "product.html";
+            } else {
+                e.preventDefault();
+                alert("Invalid email or password!");
+            }
+        });
+    </script>
+</body>
+
+</html>

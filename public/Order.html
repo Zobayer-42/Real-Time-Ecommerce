@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Place Order - Realtime E-commerce</title>
+  <link rel="stylesheet" href="CssFile/order.css">
+  <script src="/socket.io/socket.io.js"></script>
+</head>
+
+<body>
+  <div class="order-container">
+    <h1>Place Your Order</h1>
+
+    <label>Customer Name</label>
+    <input type="text" id="customername" placeholder="Enter customer name" />
+
+    <label>Product Name</label>
+    <input type="text" id="name" disabled />
+
+    <label>Price</label>
+    <input type="text" id="price" disabled />
+
+    <label>Stock</label>
+    <input type="text" id="stock" disabled />
+
+    <label>Quantity</label>
+    <div class="quantity-row">
+      <button id="btnminus">−</button>
+      <input type="text" id="qurantity" disabled />
+      <button id="btnplus">+</button>
+    </div>
+
+    <label>Total Price</label>
+    <input type="text" id="totalprice" disabled />
+
+    <button id="btnSave">Place Order</button>
+
+    <div class="footer-note">
+      Live stock updates via Socket.io
+    </div>
+  </div>
+
+  <script>
+    let urlo = 'http://localhost:5000/api/orders';
+    let urlp = 'http://localhost:5000/api/products';
+    const socket = io('http://localhost:5000');
+
+    socket.on('connect', () => {
+      console.log('Connected to server');
+    });
+
+    document.getElementById('btnSave').addEventListener('click', async () => {
+      let pid = window.location.search.toString().split("=")[1];
+      let cname = document.getElementById("customername").value;
+      let quantity = Number(document.getElementById("qurantity").value);
+      let totalprice = Number(document.getElementById("totalprice").value);
+
+      if (!cname || quantity <= 0) {
+        alert("Please enter customer name and quantity!");
+        return;
+      }
+
+      let sendBody = {
+        customername: cname,
+        items: [{ product: pid, quantity: quantity }],
+        totalprice: totalprice,
+        status: 'pending'
+      };
+
+      try {
+        await fetch(urlo, {
+          method: "POST",
+          body: JSON.stringify(sendBody),
+          headers: { 'Content-Type': 'application/json' },
+        })
+          .then(data => data.json())
+          .then(async (data) => {
+            let sk = Number(document.getElementById("stock").value) - Number(document.getElementById("qurantity").value);
+            let sendUrl = urlp + '/' + pid + '/stock';
+            await fetch(sendUrl, {
+              method: "PUT",
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ stock: sk })
+            })
+              .then(data => data.json())
+              .then(data => socket.emit('currentstock', data));
+          });
+
+        alert(`Order placed successfully for "${document.getElementById("name").value}"!`);
+        setTimeout(() => {
+          window.location.href = "index.html";
+        }, 2000);
+
+      } catch (err) {
+        console.log(err);
+        alert("Something went wrong. Please try again.");
+      }
+    });
+
+    socket.on('productupdate', (product) => {
+      let id = window.location.search.toString().split("=")[1];
+      if (id == product._id) {
+        document.getElementById("stock").value = product.stock.toString();
+      }
+    });
+
+    async function initcall() {
+      let id = window.location.search.toString().split("=")[1];
+      await fetch(urlp)
+        .then(data => data.json())
+        .then(data => {
+          for (const value of data) {
+            if (String(value._id) == id.toString()) {
+              document.getElementById("name").value = value.name;
+              document.getElementById("price").value = value.price;
+              document.getElementById("stock").value = value.stock;
+              document.getElementById("qurantity").value = 0;
+              document.getElementById("totalprice").value = 0;
+              break;
+            }
+          }
+        });
+    }
+    initcall();
+    document.getElementById("btnplus").addEventListener("click", function () {
+      let p = document.getElementById("price").value;
+      let q = document.getElementById("qurantity").value;
+      document.getElementById("qurantity").value = Number(q) + 1;
+      document.getElementById("totalprice").value = Number(p) * (Number(q) + 1);
+    });
+
+    document.getElementById("btnminus").addEventListener("click", function () {
+      let p = document.getElementById("price").value;
+      let q = document.getElementById("qurantity").value;
+      if (Number(q) > 0) {
+        document.getElementById("qurantity").value = Number(q) - 1;
+        document.getElementById("totalprice").value = Number(p) * (Number(q) - 1);
+      }
+    });
+  </script>
+</body>
+
+</html>
